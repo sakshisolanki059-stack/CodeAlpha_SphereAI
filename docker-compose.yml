@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  # MongoDB Database Service
+  mongo:
+    image: mongo:6.0
+    container_name: chatbot-mongodb
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - chatbot-network
+    restart: always
+
+  # Express Node.js API Service
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: chatbot-backend
+    ports:
+      - '5000:5000'
+    environment:
+      - PORT=5000
+      - MONGO_URI=mongodb://mongo:27017/aichatbot
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      - NODE_ENV=production
+    depends_on:
+      - mongo
+    networks:
+      - chatbot-network
+    restart: always
+
+  # React Frontend Nginx Service
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - VITE_API_URL=http://localhost:5000
+    container_name: chatbot-frontend
+    ports:
+      - '3000:80'
+    depends_on:
+      - backend
+    networks:
+      - chatbot-network
+    restart: always
+
+volumes:
+  mongo_data:
+
+networks:
+  chatbot-network:
+    driver: bridge
